@@ -7,6 +7,7 @@ Each page's content is src/pages/<slug>.html (+ optional <slug>.head.html for it
 so they are written once. Images live in src/images and are served at /images/.
 """
 
+import ast
 import datetime
 import html
 import pathlib
@@ -414,10 +415,33 @@ def header(current: str, lang: str = "uk") -> str:
     )
 
 
+def prerender_qa(body: str, lang: str) -> str:
+    """Puts the built-in questions and answers into the page's HTML.
+
+    The list is drawn by the page's script, so readers that run no scripts (the Shukai
+    assistant, some search engines) saw no answers at all. The script replaces this copy
+    with the same list as soon as the page opens; visitors see no difference.
+    """
+    rows = ast.literal_eval(re.search(r"const S=(\[.*?\n\]);", body, re.S).group(1))
+    source = "Source" if lang == "en" else "Джерело"
+    items = "".join(
+        f"<details><summary>{html.escape(q)}</summary>"
+        f'<div class="meta"><span class="tag">{html.escape(topic)}</span></div>'
+        f'<div class="ans">{html.escape(a)}'
+        + (f'<span class="src">{source}: {html.escape(ref)}</span>' if ref else "")
+        + "</div></details>"
+        for _, topic, q, a, ref in rows
+    )
+    assert body.count('<div id="L"></div>') == 1
+    return body.replace('<div id="L"></div>', f'<div id="L">{items}</div>')
+
+
 def page(slug: str, label: str, src: pathlib.Path, lang: str = "uk") -> str:
     t = TEXT[lang]
     body_dir = src / ("pages-en" if lang == "en" else "pages")
     body = (body_dir / f"{slug}.html").read_text("utf-8")
+    if slug == "питання-і-відповіді":
+        body = prerender_qa(body, lang)
     head_file = body_dir / f"{slug}.head.html"
     if not head_file.exists():
         head_file = src / "pages" / f"{slug}.head.html"
