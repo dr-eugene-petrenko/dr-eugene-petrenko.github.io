@@ -7,8 +7,10 @@ Each page's content is src/pages/<slug>.html (+ optional <slug>.head.html for it
 so they are written once. Images live in src/images and are served at /images/.
 """
 
+import datetime
 import html
 import pathlib
+import re
 import shutil
 import urllib.parse
 
@@ -471,6 +473,16 @@ def page(slug: str, label: str, src: pathlib.Path, lang: str = "uk") -> str:
 def main() -> None:
     root = pathlib.Path(__file__).parent
     src, out = root / "src", root / "docs"
+    # <lastmod> in the sitemap: a page whose HTML did not change in this build keeps its
+    # previous date, a changed or new page gets today's. Read both before docs/ is wiped.
+    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    old_html = {p.relative_to(out): p.read_text("utf-8") for p in out.rglob("index.html")}
+    old_map = out / "sitemap.xml"
+    old_dates = dict(re.findall(
+        r"<loc>(.*?)</loc>\s*<lastmod>(.*?)</lastmod>",
+        old_map.read_text("utf-8") if old_map.exists() else "",
+    ))
+    lastmod = {}
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(src / "images", out / "images")
@@ -487,7 +499,11 @@ def main() -> None:
             rel = urllib.parse.unquote(rel)
             target = out / rel / "index.html" if rel else out / "index.html"
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(page(slug, label, src, lang), "utf-8")
+            new_html = page(slug, label, src, lang)
+            target.write_text(new_html, "utf-8")
+            url = SITE_URL + url_path(slug, lang)
+            same = old_html.get(target.relative_to(out)) == new_html
+            lastmod[url] = old_dates.get(url, today) if same else today
             built += 1
     # The old site also answered at /головна — keep that address working.
     (out / "головна").mkdir()
@@ -505,7 +521,8 @@ def main() -> None:
                 f'    <xhtml:link rel="alternate" hreflang="{c}" href="{SITE_URL}{url_path(s, c)}"/>\n'
                 for c in LANGS
             )
-            urls += f"  <url><loc>{SITE_URL}{url_path(s, lang)}</loc>\n{alts}  </url>\n"
+            url = SITE_URL + url_path(s, lang)
+            urls += f"  <url><loc>{url}</loc>\n    <lastmod>{lastmod[url]}</lastmod>\n{alts}  </url>\n"
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
