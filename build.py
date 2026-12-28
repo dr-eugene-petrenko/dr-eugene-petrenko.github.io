@@ -15,6 +15,8 @@ import re
 import shutil
 import urllib.parse
 
+import porady
+
 # The site's own domain. Empty = served at dr-eugene-petrenko.github.io.
 # Set it (e.g. "www.dr-petrenko.com.ua") only together with the DNS records and
 # the Custom domain in the repo's Settings → Pages: the build then writes docs/CNAME
@@ -92,8 +94,8 @@ HEADER_CSS = """.pg-h1{color:#2b6f67;font-size:30px;line-height:1.25;margin:8px 
 .shk-hdr .shk-nav a:hover{background:rgba(255,255,255,.2)}
 .shk-hdr .shk-nav a[aria-current=page]{background:#fff;color:#b04a35;
   box-shadow:0 1px 4px rgba(0,0,0,.15)}
-@media(max-width:1639px){.shk-nav{gap:2px}.shk-hdr .shk-nav a{font-size:14px;padding:7px 9px}}
-@media(max-width:1399px){.shk-nav{gap:0;padding:7px 8px}.shk-hdr .shk-nav a{font-size:13px;padding:7px 7px}}
+@media(max-width:1719px){.shk-nav{gap:2px}.shk-hdr .shk-nav a{font-size:14px;padding:7px 9px}}
+@media(max-width:1479px){.shk-nav{gap:0;padding:7px 8px}.shk-hdr .shk-nav a{font-size:13px;padding:7px 7px}}
 @media(max-width:1279px){
   .shk-in{min-height:50px;padding:4px 14px}
   .shk-logo img{height:36px}
@@ -106,9 +108,10 @@ HEADER_CSS = """.pg-h1{color:#2b6f67;font-size:30px;line-height:1.25;margin:8px 
 .shk-hdr .shk-lang a:hover{background:#fbf0ec;color:#b04a35}
 .shk-lang span{background:linear-gradient(90deg,#c9573f,#1d8a85);color:#fff}
 @media(max-width:520px){.shk-in{gap:8px;padding:4px 10px}.shk-logo img{height:30px}.shk-lang{font-size:12px}.shk-lang a,.shk-lang span{padding:5px 7px}.shk-tgl{padding:8px 10px!important;font-size:14px!important}}
+@media(max-width:389px){.shk-in{gap:6px;padding:4px 8px}.shk-logo img{height:26px}.shk-lang a,.shk-lang span{padding:5px 6px}.shk-tgl{margin-left:0!important;padding:8px!important;font-size:13px!important}}
 .shk-tgl{white-space:nowrap;flex:none;display:none;margin-left:8px;font:inherit;font-size:15px;font-weight:500;cursor:pointer;
   color:#fff;background:linear-gradient(90deg,#c9573f,#1d8a85);border:0;border-radius:10px;padding:9px 14px}
-@media(max-width:1239px){
+@media(max-width:1279px){
   .shk-title{display:none}
   .shk-tgl{display:block}
   .shk-bar{display:none;background:#fff;border-top:1px solid #eee}
@@ -261,7 +264,7 @@ SAME_AS = [
 ]
 
 
-def schema(slug: str, lang: str, canonical: str, title: str, desc: str) -> str:
+def schema(slug: str, lang: str, canonical: str, title: str, desc: str, extra: list | None = None) -> str:
     """JSON-LD for search engines: the doctor on every page, the hospital on its page."""
     import json
     en = lang == "en"
@@ -284,14 +287,14 @@ def schema(slug: str, lang: str, canonical: str, title: str, desc: str) -> str:
                "inLanguage": lang, "isPartOf": {"@id": SITE_URL + "/#site"}, "about": {"@id": doc["@id"]}}
     site = {"@type": "WebSite", "@id": SITE_URL + "/#site", "url": SITE_URL + "/",
             "name": TEXT[lang]["site_name"], "inLanguage": ["uk", "en"], "publisher": {"@id": doc["@id"]}}
-    graph = [site, doc, hosp, page_ld]
+    graph = [site, doc, hosp, page_ld] + (extra or [])
     data = {"@context": "https://schema.org", "@graph": graph}
     return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 # Floating "tip for pregnant women" banner on patient-facing pages: one card at the bottom that
 # rotates short tips, each linking to the section of the site that explains it. Closable per visit.
-TIP_PAGES = {"головна", "вагітним", "корисне-жінкам", "пологовий-будинок", "питання-і-відповіді", "фотогалерея"}
+TIP_PAGES = {"поради", "головна", "вагітним", "корисне-жінкам", "пологовий-будинок", "питання-і-відповіді", "фотогалерея"}
 TIPS = {
     "uk": [
         ("🧳", "Зберіть сумку в пологовий до 36 тижнів", "Чек-лист і картинка для телефону", "корисне-жінкам", "#bag"),
@@ -300,6 +303,8 @@ TIPS = {
         ("🗓", "Який у вас тиждень і коли пологи?", "Калькулятор терміну вагітності", "корисне-жінкам", "#calc"),
         ("🏥", "Екскурсії пологовим: вт і чт, 13:00–14:00", "Подивіться зали заздалегідь", "пологовий-будинок", "#ekskursii"),
         ("🩺", "Вагітність групи ризику", "Як спостерігають за малюком", "вагітним", "#hrupa-ryzyku"),
+        ("💧", "Відійшли води, а перейм немає?", "Що робити просто зараз", None, "/porady/vidiishly-vody-bez-pereim/"),
+        ("📢", "Щодня — коротка порада лікаря", "Telegram-канал для вагітних", None, porady.CHANNEL),
     ],
     "en": [
         ("🧳", "Pack your hospital bag by 36 weeks", "Checklist and a picture for your phone", "корисне-жінкам", "#bag"),
@@ -332,7 +337,7 @@ def tip_banner(slug: str, lang: str) -> str:
         return ""
     import json
     tips = [
-        {"i": i, "t": t, "s": sub, "h": url_path(page, lang) + anchor}
+        {"i": i, "t": t, "s": sub, "h": (url_path(page, lang) if page else "") + anchor}
         for i, t, sub, page, anchor in TIPS[lang]
     ]
     label = "Порада для вагітних" if lang == "uk" else "Tip for pregnant women"
@@ -375,15 +380,19 @@ def label_of(slug: str, label: str, lang: str) -> str:
 
 def links(items: list[tuple[str, str]], current: str, lang: str = "uk") -> str:
     current_attr = ' aria-current="page"'
-    return "".join(
-        f'<a href="{url_path(slug, lang)}"{current_attr if slug == current else ""}>'
-        f"{html.escape(label_of(slug, label, lang))}</a>"
-        for slug, label in items
-    )
+    out = []
+    for slug, label in items:
+        out.append(
+            f'<a href="{url_path(slug, lang)}"{current_attr if slug == current else ""}>'
+            f"{html.escape(label_of(slug, label, lang))}</a>"
+        )
+        if slug == "вагітним" and lang == "uk":  # the advice section exists in Ukrainian only
+            out.append(f'<a href="/porady/"{current_attr if current == "поради" else ""}>Поради</a>')
+    return "".join(out)
 
 
 def lang_switch(current: str, lang: str) -> str:
-    slug = current or "головна"
+    slug = "вагітним" if current == "поради" else current or "головна"
     parts = []
     for code, name, full in (("uk", "УКР", "Українська"), ("en", "EN", "English")):
         if code == lang:
@@ -415,6 +424,9 @@ def header(current: str, lang: str = "uk") -> str:
     )
 
 
+PROMO_PAGES = {"вагітним", "корисне-жінкам", "питання-і-відповіді", "пологовий-будинок"}
+
+
 def prerender_qa(body: str, lang: str) -> str:
     """Puts the built-in questions and answers into the page's HTML.
 
@@ -442,6 +454,10 @@ def page(slug: str, label: str, src: pathlib.Path, lang: str = "uk") -> str:
     body = (body_dir / f"{slug}.html").read_text("utf-8")
     if slug == "питання-і-відповіді":
         body = prerender_qa(body, lang)
+    if lang == "uk" and slug in PROMO_PAGES:
+        extra = porady.promo(porady.load(src.parent)) + ("" if porady.CHANNEL in body else porady.channel_strip())
+        body, n = re.subn(r"""(<div class=["']cb["']>)""", lambda m: extra + m[1], body, count=1)
+        assert n == 1, slug
     head_file = body_dir / f"{slug}.head.html"
     if not head_file.exists():
         head_file = src / "pages" / f"{slug}.head.html"
@@ -494,6 +510,58 @@ def page(slug: str, label: str, src: pathlib.Path, lang: str = "uk") -> str:
 """
 
 
+def advice_page(path: str, title: str, desc: str, body: str, image: str, extra: list) -> str:
+    url = SITE_URL + path
+    e = html.escape
+    return f"""<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(title)}</title>
+<meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{url}">
+<link rel="icon" href="/images/logo.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE_URL}{image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="{e(TEXT["uk"]["site_name"])}">
+<meta name="twitter:card" content="summary_large_image">
+{schema("поради", "uk", url, title, desc, extra)}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400&display=swap" rel="stylesheet">
+<style>{HEADER_CSS}</style>
+</head>
+<body>
+{header("поради", "uk")}
+{body}
+{tip_banner("поради", "uk")}
+{WIDGET}
+{a11y("uk")}
+</body>
+</html>
+"""
+
+
+def advice_pages(root: pathlib.Path) -> dict[str, str]:
+    items = porady.load(root)
+    pages = {"/porady/": advice_page(
+        "/porady/", "Поради вагітним від акушера-гінеколога — лікар Петренко",
+        "Пологи, води, епідуральна, кесарів, аналізи: короткі відповіді акушера-гінеколога, PhD, з цифрами і джерелами.",
+        porady.hub_body(items), "/images/preview.jpg", [])}
+    for a in items:
+        text = (root / "src/porady" / f"{a['slug']}.html").read_text("utf-8")
+        path = f"/porady/{a['slug']}/"
+        pages[path] = advice_page(path, a["title"], a["desc"], porady.article_body(a, text, items, SITE_URL),
+                                  f"/images/porady/{a['slug']}.jpg", porady.json_ld(a, SITE_URL))
+    return pages
+
+
 def main() -> None:
     root = pathlib.Path(__file__).parent
     src, out = root / "src", root / "docs"
@@ -529,6 +597,14 @@ def main() -> None:
             same = old_html.get(target.relative_to(out)) == new_html
             lastmod[url] = old_dates.get(url, today) if same else today
             built += 1
+    advice = advice_pages(root)
+    for path, new_html in advice.items():
+        target = out / path.strip("/") / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(new_html, "utf-8")
+        same = old_html.get(target.relative_to(out)) == new_html
+        lastmod[SITE_URL + path] = old_dates.get(SITE_URL + path, today) if same else today
+        built += 1
     # The old site also answered at /головна — keep that address working.
     (out / "головна").mkdir()
     (out / "головна/index.html").write_text(
@@ -547,6 +623,8 @@ def main() -> None:
             )
             url = SITE_URL + url_path(s, lang)
             urls += f"  <url><loc>{url}</loc>\n    <lastmod>{lastmod[url]}</lastmod>\n{alts}  </url>\n"
+    for path in advice:
+        urls += f"  <url><loc>{SITE_URL}{path}</loc>\n    <lastmod>{lastmod[SITE_URL + path]}</lastmod>\n  </url>\n"
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
