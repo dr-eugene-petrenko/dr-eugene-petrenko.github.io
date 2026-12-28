@@ -56,6 +56,8 @@ def translate(slug: str) -> str:
     if len(uk) != len(en):
         raise SystemExit(f"{slug}: {len(uk)} source strings, {len(en)} translations")
     m = dict(zip(uk, en))
+    # Text inside srcdoc="..." sits in an attribute: a raw " in a translation would end it early.
+    srcdocs = [x.span() for x in re.finditer(r'srcdoc="[^"]*"', src)]
     out, pos = [], 0
     for kind, a, b in split(src):
         s = src[a:b]
@@ -67,6 +69,8 @@ def translate(slug: str) -> str:
         elif kind == "a":
             t = t.replace("&", "&amp;").replace('"', "&quot;").replace("'", "&#39;")
             t = t.replace("&amp;quot;", "&quot;")
+        if any(x <= a < y for x, y in srcdocs):
+            t = t.replace('"', "&quot;")
         out.append(src[pos:a])
         out.append(t)
         pos = b
