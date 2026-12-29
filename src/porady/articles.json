@@ -1,5 +1,45 @@
 [
  {
+  "slug": "maliuk-vorushytsia-menshe",
+  "icon": "👶",
+  "video": null,
+  "frame": null,
+  "dur": null,
+  "h1": "Малюк ворушиться менше: що робити",
+  "title": "Малюк ворушиться менше: що робити — лікар Петренко",
+  "desc": "Малюк рухається менше, ніж зазвичай? Коли їхати в пологовий одразу, що там перевірять, скільки рухів — норма і чому не варто чекати до ранку.",
+  "short": "Не чекайте до ранку: зателефонуйте лікарю або в пологовий. Після 26 тижнів огляд потрібен одразу. Найчастіше з малюком усе гаразд, але перевірити це може тільки огляд, а не домашній допплер чи солодкий чай.",
+  "card": "Коли їхати одразу, що перевірять у пологовому і чи треба рахувати рухи.",
+  "sources": [
+   [
+    "RCOG, рухи малюка під час вагітності: інформація для жінок (2026)",
+    "https://www.rcog.org.uk/for-the-public/browse-our-patient-information/your-babys-movements-in-pregnancy/"
+   ],
+   [
+    "HSE Ireland, національна настанова щодо зменшення рухів плода (2024)",
+    "https://pregnancyandinfantloss.ie/wp-content/uploads/2025/04/reduced-fetal-movements-2024-.pdf"
+   ],
+   [
+    "МОЗ України, стандарт «Нормальна вагітність», наказ № 1437 (2022)",
+    "https://www.dec.gov.ua/wp-content/uploads/2022/08/2022_1437_smd_nv.pdf"
+   ],
+   [
+    "Tommy's: рухи малюка під час вагітності (2026)",
+    "https://www.tommys.org/pregnancy-information/pregnancy-symptom-checker/baby-fetal-movements"
+   ],
+   [
+    "Norman J. та ін., дослідження AFFIRM, Lancet 2018",
+    "https://doi.org/10.1016/S0140-6736(18)31543-5"
+   ],
+   [
+    "Bradford B. та ін., PLoS One 2019",
+    "https://doi.org/10.1371/journal.pone.0217583"
+   ]
+  ],
+  "published": "2026-12-29",
+  "updated": "2026-12-29"
+ },
+ {
   "slug": "vidiishly-vody-bez-pereim",
   "icon": "💧",
   "video": "short-07-vody-bez-pereim.mp4",
